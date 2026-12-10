@@ -448,7 +448,8 @@
   const keepAdmin = (c) => { try { sessionStorage.setItem("ascil_admin", c); } catch { /* sin almacenamiento */ } };
   const forgetAdmin = () => { try { sessionStorage.removeItem("ascil_admin"); } catch { /* sin almacenamiento */ } };
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const itemsText = (o) => o.items.map((i) => `${i.qty}× ${i.name}`).join(" · ");
+  const nameOf = (i) => (byId(i.id) || {}).name || i.name;   // nombre actual del catálogo (con la marca)
+  const itemsText = (o) => o.items.map((i) => `${i.qty}× ${nameOf(i)}`).join(" · ");
   const when = (iso) => new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   async function openAdmin() {
@@ -498,7 +499,7 @@
     // Total por producto (para preparar los lotes)
     const sum = new Map();
     done.forEach((p) => p.order.items.forEach((i) => {
-      const cur = sum.get(i.id) || { name: i.name, qty: 0, points: 0 };
+      const cur = sum.get(i.id) || { name: nameOf(i), qty: 0, points: 0 };
       cur.qty += i.qty; cur.points += i.qty * i.points; sum.set(i.id, cur);
     }));
     const rows = [...sum.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
