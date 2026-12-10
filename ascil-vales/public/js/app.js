@@ -449,6 +449,9 @@
   const forgetAdmin = () => { try { sessionStorage.removeItem("ascil_admin"); } catch { /* sin almacenamiento */ } };
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const nameOf = (i) => (byId(i.id) || {}).name || i.name;   // nombre actual del catálogo (con la marca)
+  // Foto del producto en el panel (se puede ampliar con un clic)
+  const photo = (id, cls = "") => { const p = byId(id); return p && p.img ? `<img class="zoom ${cls}" src="${p.img}" alt="" data-zoom="${esc(id)}" loading="lazy">` : ""; };
+  const itemsHtml = (o) => `<div class="oi-list">${o.items.map((i) => `<span class="oi">${photo(i.id)}<span><b>${i.qty}×</b> ${esc(nameOf(i))}</span></span>`).join("")}</div>`;
   const itemsText = (o) => o.items.map((i) => `${i.qty}× ${nameOf(i)}`).join(" · ");
   const when = (iso) => new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -493,24 +496,24 @@
       <td><b>${esc(p.full_name)}</b>${p.notes ? `<span class="note">📝 ${esc(p.notes)}</span>` : ""}</td>
       <td><code>${esc(p.code)}</code></td>
       <td>${p.order ? `<span class="badge ok">✔ Hecho</span><small>${when(p.order.created_at)}</small>` : '<span class="badge wait">Pendiente</span>'}</td>
-      <td class="items">${p.order ? esc(itemsText(p.order)) : "—"}</td>
+      <td class="items">${p.order ? itemsHtml(p.order) : "—"}</td>
       <td class="r">${p.order ? fmt(p.order.total_points) : "—"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">Nada que mostrar.</td></tr>';
 
     // Total por producto (para preparar los lotes)
     const sum = new Map();
     done.forEach((p) => p.order.items.forEach((i) => {
-      const cur = sum.get(i.id) || { name: nameOf(i), qty: 0, points: 0 };
+      const cur = sum.get(i.id) || { id: i.id, name: nameOf(i), qty: 0, points: 0 };
       cur.qty += i.qty; cur.points += i.qty * i.points; sum.set(i.id, cur);
     }));
     const rows = [...sum.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
-    $("admin-products").tBodies[0].innerHTML = rows.map((r) => `<tr><td>${esc(r.name)}</td><td class="r">${r.qty}</td><td class="r">${fmt(r.points)}</td></tr>`).join("")
+    $("admin-products").tBodies[0].innerHTML = rows.map((r) => `<tr><td class="pn">${photo(r.id, "sm")}<span>${esc(r.name)}</span></td><td class="r">${r.qty}</td><td class="r">${fmt(r.points)}</td></tr>`).join("")
       || '<tr><td colspan="3" class="empty">Todavía no hay pedidos.</td></tr>';
 
     // Persona de prueba: sirve para comprobar que el envío se guarda. Se puede reiniciar para repetir.
     $("admin-test").innerHTML = testers.length ? testers.map((p) => `<div class="test-card">
         <div class="tc-main"><b>🧪 ${esc(p.full_name)}</b><code>${esc(p.code)}</code>
           ${p.order ? `<span class="badge ok">✔ Pedido guardado</span><small>${when(p.order.created_at)}</small>` : '<span class="badge wait">Sin pedido</span>'}</div>
-        <div class="tc-items">${p.order ? `${esc(itemsText(p.order))} · <b>${fmt(p.order.total_points)} pts</b>` : "Entra con este código para hacer un pedido de prueba y ver aquí que se guarda."}</div>
+        <div class="tc-items">${p.order ? `${itemsHtml(p.order)}<b>${fmt(p.order.total_points)} pts</b>` : "Entra con este código para hacer un pedido de prueba y ver aquí que se guarda."}</div>
         ${p.order ? `<button class="btn btn-ghost small" data-reset="${p.id}">↺ Reiniciar pedido de prueba</button>` : ""}</div>`).join("")
       : '<p class="status-note">No hay ninguna persona de prueba en la base de datos.</p>';
     $("admin-test").querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", async () => {
@@ -608,4 +611,19 @@
       <td>${p.sent ? '<span class="badge ok">✔ Ha enviado</span>' : '<span class="badge wait">Pendiente</span>'}</td></tr>`).join("")
       || '<tr><td colspan="2" class="empty">Nada que mostrar.</td></tr>';
   }
+
+  // Ampliar la foto de un producto al pulsarla (solo panel de administración)
+  const viewer = document.createElement("div");
+  viewer.className = "photo-view"; viewer.hidden = true;
+  viewer.innerHTML = '<div class="pv-box"><img alt=""><p></p></div>';
+  document.body.appendChild(viewer);
+  viewer.addEventListener("click", () => { viewer.hidden = true; });
+  $("screen-admin").addEventListener("click", (e) => {
+    const img = e.target.closest("img[data-zoom]");
+    if (!img) return;
+    const p = byId(img.dataset.zoom);
+    viewer.querySelector("img").src = img.src;
+    viewer.querySelector("p").textContent = p ? `${p.name} · ${p.detail || ""}` : "";
+    viewer.hidden = false;
+  });
 })();
